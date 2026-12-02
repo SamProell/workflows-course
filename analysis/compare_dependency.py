@@ -2,6 +2,7 @@
 import csv
 
 import numpy as np
+import pandas as pd
 import pymc as pm
 
 
@@ -24,28 +25,35 @@ def fit(gene, is_cohort, score, cohort):
 GENES = ("KRAS", "PIK3CA")
 COHORT = "BRCA"
 
-with open("../data/Model.csv", newline="") as source:
-    models = {row["ModelID"]: int(row["OncotreeCode"] == COHORT)
-              for row in csv.DictReader(source) if row["OncotreeCode"] in ("LUAD", COHORT)}
+models = pd.read_csv("../data/Model.csv", sep=",")
+models = models[["ModelID", "OncotreeCode"]]
+models: pd.DataFrame = models.query(f"OncotreeCode in ('LUAD', '{COHORT}')")
 
-with open("../data/CRISPRGeneEffect.csv", newline="") as source:
-    rows = csv.reader(source)
-    columns = [label.partition(" (")[0] for label in next(rows)]
-    selected = {gene: columns.index(gene) for gene in GENES}
-    groups = {gene: [] for gene in GENES}
+effects = pd.read_csv("../data/CRISPRGeneEffect.csv", sep=",", index_col=0)
+effects.columns = [label.partition(" (")[0] for label in effects.columns]
+effects = effects[list(GENES)]
+for col in effects.columns:
+    effects[col] = pd.to_numeric(effects[col], errors="coerce")
 
-    for row in rows:
-        if row[0] in models:
-            for gene, column in selected.items():
-                if row[column] not in ("", "NA", "NaN"):
-                    groups[gene].append((models[row[0]], float(row[column])))
+data: pd.DataFrame = models.merge(
+    effects, left_on="ModelID", right_index=True, validate="1:1"
+)
+
+long_data = data.melt(
+    id_vars=(
+        "ModelID",
+        "OncotreeCode",
+    ),
+    value_vars=GENES,
+    var_name="gene",
+    value_name="score",
+)
+long_data = long_data.dropna(subset=["score", "OncotreeCode"])
 
 results = []
-for gene, rows in groups.items():
-    is_cohort, score = zip(*rows)
-    results.append(fit(gene, is_cohort, score, COHORT))
+for gene, df in long_data.groupby("gene"):
+    is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
+    results.append(fit(gene, is_cohort, df["score"], COHORT))
 
-with open("compare_dependency-BRCA.tsv", "w", newline="") as target:
-    writer = csv.DictWriter(target, fieldnames=list(results[0]), delimiter="\t")
-    writer.writeheader()
-    writer.writerows(results)
+pd.DataFrame(results).to_csv("compare_dependency-BRCA.tsv", sep="\t")
+
