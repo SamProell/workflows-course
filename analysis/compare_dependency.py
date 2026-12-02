@@ -70,8 +70,7 @@ if __name__ == "__main__":
     for gene, df in long_data.groupby("gene"):
         is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
         tasks.append(dask.delayed(fit)(gene, is_cohort, df["score"], COHORT))
-    results = dask.compute(tasks, scheduler="processes", num_workers=args.workers)
+    results = dask.compute(tasks, scheduler="processes", num_workers=args.workers)[0]
     tock = time.perf_counter()
     print("Elapsed time:", tock - tick)
-
     pd.DataFrame(results).to_csv(f"compare_dependency-{COHORT}.tsv", sep="\t")
