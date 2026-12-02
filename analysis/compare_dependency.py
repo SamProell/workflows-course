@@ -25,7 +25,7 @@ def fit(gene, is_cohort, score, cohort):
 
 parser = argparse.ArgumentParser()
 parser.add_argument("cohort", type=str, help="Cohort's OncotreeCode")
-parser.add_argument("genes", nargs='+', type=str, help="Any Genes to include")
+parser.add_argument("genes", nargs='*', type=str, help="Any Genes to include")
 parser.add_argument("--workers", default=1, help="number of Dask processes", type=int)
 
 # GENES = ("KRAS", "PIK3CA")
@@ -42,7 +42,11 @@ if __name__ == "__main__":
 
     effects = pd.read_csv("../data/CRISPRGeneEffect.csv", sep=",", index_col=0)
     effects.columns = [label.partition(" (")[0] for label in effects.columns]
-    effects = effects[list(GENES)]
+    # print(" ".join(effects.columns[:10]))
+    if GENES:
+        effects = effects[list(GENES)]
+    else:
+        GENES = effects.columns.tolist()
     for col in effects.columns:
         effects[col] = pd.to_numeric(effects[col], errors="coerce")
 
@@ -65,10 +69,9 @@ if __name__ == "__main__":
     tasks = []
     for gene, df in long_data.groupby("gene"):
         is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
-        tasks.append(dask.delayed(fit(gene, is_cohort, df["score"], COHORT)))
+        tasks.append(dask.delayed(fit)(gene, is_cohort, df["score"], COHORT))
     results = dask.compute(tasks, scheduler="processes", num_workers=args.workers)
     tock = time.perf_counter()
     print("Elapsed time:", tock - tick)
 
     pd.DataFrame(results).to_csv(f"compare_dependency-{COHORT}.tsv", sep="\t")
-
