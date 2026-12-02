@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import time
 
 import numpy as np
 import pandas as pd
@@ -58,10 +59,13 @@ if __name__ == "__main__":
     )
     long_data = long_data.dropna(subset=["score", "OncotreeCode"])
 
+    tick = time.perf_counter()
     results = []
     for gene, df in long_data.groupby("gene"):
         is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
         results.append(fit(gene, is_cohort, df["score"], COHORT))
+    tock = time.perf_counter()
+    print("Elapsed time:", tock - tick)
 
     pd.DataFrame(results).to_csv(f"compare_dependency-{COHORT}.tsv", sep="\t")
 
