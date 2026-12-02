@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import csv
+import argparse
 
 import numpy as np
 import pandas as pd
@@ -21,39 +21,47 @@ def fit(gene, is_cohort, score, cohort):
     return dict(gene=gene, cohort=cohort, n_luad=len(score) - n_cohort, n_cohort=n_cohort,
                 lower=lower, median=median, upper=upper)
 
+parser = argparse.ArgumentParser()
+parser.add_argument("cohort", type=str, help="Cohort's OncotreeCode")
+parser.add_argument("genes", nargs='+', type=str, help="Any Genes to include")
 
-GENES = ("KRAS", "PIK3CA")
-COHORT = "BRCA"
+# GENES = ("KRAS", "PIK3CA")
+# COHORT = "BRCA"
 
-models = pd.read_csv("../data/Model.csv", sep=",")
-models = models[["ModelID", "OncotreeCode"]]
-models: pd.DataFrame = models.query(f"OncotreeCode in ('LUAD', '{COHORT}')")
+if __name__ == "__main__":
+    args = parser.parse_args()
+    COHORT = args.cohort
+    GENES = args.genes
 
-effects = pd.read_csv("../data/CRISPRGeneEffect.csv", sep=",", index_col=0)
-effects.columns = [label.partition(" (")[0] for label in effects.columns]
-effects = effects[list(GENES)]
-for col in effects.columns:
-    effects[col] = pd.to_numeric(effects[col], errors="coerce")
+    models = pd.read_csv("../data/Model.csv", sep=",")
+    models = models[["ModelID", "OncotreeCode"]]
+    models: pd.DataFrame = models.query(f"OncotreeCode in ('LUAD', '{COHORT}')")
 
-data: pd.DataFrame = models.merge(
-    effects, left_on="ModelID", right_index=True, validate="1:1"
-)
+    effects = pd.read_csv("../data/CRISPRGeneEffect.csv", sep=",", index_col=0)
+    effects.columns = [label.partition(" (")[0] for label in effects.columns]
+    effects = effects[list(GENES)]
+    for col in effects.columns:
+        effects[col] = pd.to_numeric(effects[col], errors="coerce")
 
-long_data = data.melt(
-    id_vars=(
-        "ModelID",
-        "OncotreeCode",
-    ),
-    value_vars=GENES,
-    var_name="gene",
-    value_name="score",
-)
-long_data = long_data.dropna(subset=["score", "OncotreeCode"])
+    data: pd.DataFrame = models.merge(
+        effects, left_on="ModelID", right_index=True, validate="1:1"
+    )
 
-results = []
-for gene, df in long_data.groupby("gene"):
-    is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
-    results.append(fit(gene, is_cohort, df["score"], COHORT))
+    long_data = data.melt(
+        id_vars=(
+            "ModelID",
+            "OncotreeCode",
+        ),
+        value_vars=GENES,
+        var_name="gene",
+        value_name="score",
+    )
+    long_data = long_data.dropna(subset=["score", "OncotreeCode"])
 
-pd.DataFrame(results).to_csv("compare_dependency-BRCA.tsv", sep="\t")
+    results = []
+    for gene, df in long_data.groupby("gene"):
+        is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
+        results.append(fit(gene, is_cohort, df["score"], COHORT))
+
+    pd.DataFrame(results).to_csv("compare_dependency-BRCA.tsv", sep="\t")
 
