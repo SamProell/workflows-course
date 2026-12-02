@@ -63,5 +63,5 @@ if __name__ == "__main__":
         is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
         results.append(fit(gene, is_cohort, df["score"], COHORT))
 
-    pd.DataFrame(results).to_csv("compare_dependency-BRCA.tsv", sep="\t")
+    pd.DataFrame(results).to_csv(f"compare_dependency-{COHORT}.tsv", sep="\t")
 
