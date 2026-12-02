@@ -2,6 +2,7 @@
 import argparse
 import time
 
+import dask
 import numpy as np
 import pandas as pd
 import pymc as pm
@@ -25,6 +26,7 @@ def fit(gene, is_cohort, score, cohort):
 parser = argparse.ArgumentParser()
 parser.add_argument("cohort", type=str, help="Cohort's OncotreeCode")
 parser.add_argument("genes", nargs='+', type=str, help="Any Genes to include")
+parser.add_argument("--workers", default=1, help="number of Dask processes", type=int)
 
 # GENES = ("KRAS", "PIK3CA")
 # COHORT = "BRCA"
@@ -60,10 +62,11 @@ if __name__ == "__main__":
     long_data = long_data.dropna(subset=["score", "OncotreeCode"])
 
     tick = time.perf_counter()
-    results = []
+    tasks = []
     for gene, df in long_data.groupby("gene"):
         is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
-        results.append(fit(gene, is_cohort, df["score"], COHORT))
+        tasks.append(dask.delayed(fit(gene, is_cohort, df["score"], COHORT)))
+    results = dask.compute(tasks, scheduler="processes", num_workers=args.workers)
     tock = time.perf_counter()
     print("Elapsed time:", tock - tick)
 
