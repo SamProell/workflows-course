@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-import argparse
-import time
+from argparse import ArgumentParser
 
-import dask
+from dask import compute, delayed
 import numpy as np
 import pandas as pd
 import pymc as pm
@@ -23,54 +22,33 @@ def fit(gene, is_cohort, score, cohort):
     return dict(gene=gene, cohort=cohort, n_luad=len(score) - n_cohort, n_cohort=n_cohort,
                 lower=lower, median=median, upper=upper)
 
-parser = argparse.ArgumentParser()
-parser.add_argument("cohort", type=str, help="Cohort's OncotreeCode")
-parser.add_argument("genes", nargs='*', type=str, help="Any Genes to include")
-parser.add_argument("--workers", default=1, help="number of Dask processes", type=int)
-
-# GENES = ("KRAS", "PIK3CA")
-# COHORT = "BRCA"
 
 if __name__ == "__main__":
+    parser = ArgumentParser()
+    parser.add_argument("--cohort", default="BRCA")
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("genes", nargs="*", default=["KRAS", "PIK3CA"])
     args = parser.parse_args()
-    COHORT = args.cohort
-    GENES = args.genes
 
-    models = pd.read_csv("../data/Model.csv", sep=",")
-    models = models[["ModelID", "OncotreeCode"]]
-    models: pd.DataFrame = models.query(f"OncotreeCode in ('LUAD', '{COHORT}')")
+    models = pd.read_csv("../data/Model.csv", usecols=["ModelID", "OncotreeCode"])
+    models = models.loc[models["OncotreeCode"].isin(["LUAD", args.cohort])]
 
-    effects = pd.read_csv("../data/CRISPRGeneEffect.csv", sep=",", index_col=0)
-    effects.columns = [label.partition(" (")[0] for label in effects.columns]
-    # print(" ".join(effects.columns[:10]))
-    if GENES:
-        effects = effects[list(GENES)]
-    else:
-        GENES = effects.columns.tolist()
-    for col in effects.columns:
-        effects[col] = pd.to_numeric(effects[col], errors="coerce")
+    effect_name = lambda name: "ModelID" if name == "Unnamed: 0" else name.partition(" (")[0]
+    wanted = lambda name: effect_name(name) in {"ModelID", *args.genes}
+    effects = pd.read_csv("../data/CRISPRGeneEffect.csv", usecols=wanted)
 
-    data: pd.DataFrame = models.merge(
-        effects, left_on="ModelID", right_index=True, validate="1:1"
+    groups = (
+        effects.rename(columns=effect_name)
+        .merge(models, on="ModelID")
+        .assign(is_cohort=lambda data: (data["OncotreeCode"] == args.cohort).astype(int))
+        .melt("is_cohort", args.genes, "gene", "score")
+        .dropna()
+        .groupby("gene", sort=False)
     )
 
-    long_data = data.melt(
-        id_vars=(
-            "ModelID",
-            "OncotreeCode",
-        ),
-        value_vars=GENES,
-        var_name="gene",
-        value_name="score",
-    )
-    long_data = long_data.dropna(subset=["score", "OncotreeCode"])
+    tasks = [delayed(fit)(gene, group["is_cohort"], group["score"], args.cohort)
+             for gene, group in groups]
+    scheduler = "synchronous" if args.workers == 1 else "processes"
+    results = compute(*tasks, scheduler=scheduler, num_workers=args.workers, chunksize=1)
 
-    tick = time.perf_counter()
-    tasks = []
-    for gene, df in long_data.groupby("gene"):
-        is_cohort = df["OncotreeCode"].eq(COHORT).astype(int)
-        tasks.append(dask.delayed(fit)(gene, is_cohort, df["score"], COHORT))
-    results = dask.compute(tasks, scheduler="processes", num_workers=args.workers)[0]
-    tock = time.perf_counter()
-    print("Elapsed time:", tock - tick)
-    pd.DataFrame(results).to_csv(f"compare_dependency-{COHORT}.tsv", sep="\t")
+    pd.DataFrame(results).to_csv(f"compare_dependency-{args.cohort}.tsv", sep="\t", index=False)
