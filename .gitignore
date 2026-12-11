@@ -1,3 +1,5 @@
+.snakemake/
+
 # Presentation files
 *.pptx
 
