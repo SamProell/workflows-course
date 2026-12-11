@@ -14,7 +14,8 @@ rule compare_dependency:
 
 rule plot_dependency:
     input:
-        "compare_dependency-BRCA.tsv"
+        "compare_dependency-BRCA.tsv",
+        "plot_dependency.py"
     output:
         "plot_dependency-BRCA.pdf"
     shell:
