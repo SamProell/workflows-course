@@ -10,7 +10,7 @@ rule compare_dependency:
     output:
         "compare_dependency-BRCA.tsv"
     shell:
-        "./compare_dependency.py KRAS PIK3CA --cohort BRCA"
+        "PYTENSOR_FLAGS='cxx=' sbatch --wait --cpus-per-task 1 --output %j.log --time=01:00:00 --wrap='./compare_dependency.py KRAS PIK3CA --cohort BRCA'"
 
 rule plot_dependency:
     input:
@@ -19,4 +19,4 @@ rule plot_dependency:
     output:
         "plot_dependency-BRCA.pdf"
     shell:
-        "./plot_dependency.py --cohort BRCA"
+        "sbatch --wait --cpus-per-task 1 --output %j.log --time=01:00:00 --wrap='./plot_dependency.py --cohort BRCA'"
