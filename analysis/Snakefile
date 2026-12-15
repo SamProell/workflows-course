@@ -7,10 +7,6 @@ rule all:
         "plot_dependency-BRCA.pdf"
 
 rule compare_dependency:
-    resources:
-        threads=1,
-        mem_mb=1024,
-        runtime=10
     input:
         "../data/Model.csv",
         "../data/CRISPRGeneEffect.csv",
@@ -21,10 +17,6 @@ rule compare_dependency:
         "PYTENSOR_FLAGS='cxx=' ./compare_dependency.py KRAS PIK3CA --cohort BRCA"
 
 rule plot_dependency:
-    resources:
-        threads=1,
-        mem_mb=512,
-        runtime=10
     input:
         "compare_dependency-BRCA.tsv",
         "plot_dependency.py"
