@@ -2,13 +2,15 @@ module data:
     snakefile: "../data/Snakefile"
     prefix: "../data"
 
-use rule * from data as data_*
-
 rule all:
     input:
         "plot_dependency-BRCA.pdf"
 
 rule compare_dependency:
+    resources:
+        threads=1,
+        mem_mb=1024,
+        runtime=10
     input:
         "../data/Model.csv",
         "../data/CRISPRGeneEffect.csv",
@@ -16,13 +18,19 @@ rule compare_dependency:
     output:
         "compare_dependency-BRCA.tsv"
     shell:
-        "PYTENSOR_FLAGS='cxx=' sbatch --wait --cpus-per-task 1 --output %j.log --time=01:00:00 --wrap='./compare_dependency.py KRAS PIK3CA --cohort BRCA'"
+        "PYTENSOR_FLAGS='cxx=' ./compare_dependency.py KRAS PIK3CA --cohort BRCA"
 
 rule plot_dependency:
+    resources:
+        threads=1,
+        mem_mb=512,
+        runtime=10
     input:
         "compare_dependency-BRCA.tsv",
         "plot_dependency.py"
     output:
         "plot_dependency-BRCA.pdf"
     shell:
-        "sbatch --wait --cpus-per-task 1 --output %j.log --time=01:00:00 --wrap='./plot_dependency.py --cohort BRCA'"
+        "./plot_dependency.py --cohort BRCA"
+
+use rule * from data as data_*
