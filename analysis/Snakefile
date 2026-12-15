@@ -1,28 +1,36 @@
+workdir: workflow.basedir
+
+COHORTS = ["BRCA", "LUSC"]
+
 module data:
     snakefile: "../data/Snakefile"
     prefix: "../data"
 
 rule all:
     input:
-        "plot_dependency-BRCA.pdf"
+        expand("plot_dependency-{cohort}.pdf", cohort=COHORTS)
 
 rule compare_dependency:
+    resources:
+        threads=2
     input:
         "../data/Model.csv",
         "../data/CRISPRGeneEffect.csv",
         "compare_dependency.py"
     output:
-        "compare_dependency-BRCA.tsv"
+        "compare_dependency-{cohort}.tsv"
     shell:
-        "PYTENSOR_FLAGS='cxx=' ./compare_dependency.py KRAS PIK3CA --cohort BRCA"
+        "PYTENSOR_FLAGS='cxx=' ./compare_dependency.py KRAS PIK3CA --cohort {wildcards.cohort} --workers {threads}"
 
 rule plot_dependency:
+    resources:
+        threads=1
     input:
-        "compare_dependency-BRCA.tsv",
+        expand("compare_dependency-{cohort}.tsv", cohort=COHORTS),
         "plot_dependency.py"
     output:
-        "plot_dependency-BRCA.pdf"
+        "plot_dependency-{cohort}.pdf"
     shell:
-        "./plot_dependency.py --cohort BRCA"
+        "./plot_dependency.py --cohort {wildcards.cohort}"
 
 use rule * from data as data_*

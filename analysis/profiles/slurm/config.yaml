@@ -1,6 +1,8 @@
 executor: slurm
 jobs: 1
 
+slurm-init-seconds-before-status-checks: 10
+
 default-resources:
   mem_mb: 1024
   runtime: 60
@@ -15,7 +17,3 @@ set-resources:
   plot_dependency:
     mem_mb: 512
     runtime: 10
-
-set-threads:
-  compare_dependency: 1
-  plot_dependency: 1
