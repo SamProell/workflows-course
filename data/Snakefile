@@ -15,12 +15,14 @@ rule all:
         # "md5sums.txt"
 
 rule download_model:
+    localrule: True
     output:
         ensure(FILES[0], md5="675210d17675f3517b0ce39a3c274f16")
     shell:
         "curl --fail --location --retry 3 --output {output[0]} https://ndownloader.figshare.com/files/51065297"
 
 rule download_effect:
+    localrule: True
     output:
         ensure(FILES[1], md5="6edf7ade09b9b34199210b559d4745d3")
     shell:
