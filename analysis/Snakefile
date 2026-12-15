@@ -1,3 +1,9 @@
+module data:
+    snakefile: "../data/Snakefile"
+    prefix: "../data"
+
+use rule * from data as data_*
+
 rule all:
     input:
         "plot_dependency-BRCA.pdf"

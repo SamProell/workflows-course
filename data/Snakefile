@@ -1,0 +1,27 @@
+workdir: workflow.basedir
+
+FILES = ["Model.csv", "CRISPRGeneEffect.csv"]
+
+rule check:
+    input:
+        FILES,
+        "md5sums.txt"
+    shell:
+        "md5sum --check {input[2]}"
+
+rule all:
+    input:
+        FILES,
+        "md5sums.txt"
+
+rule download_model:
+    output:
+        FILES[0]
+    shell:
+        "curl --fail --location --retry 3 --output {output[0]} https://ndownloader.figshare.com/files/51065297"
+
+rule download_effect:
+    output:
+        FILES[1]
+    shell:
+        "curl --fail --location --retry 3 --output {output[0]} https://ndownloader.figshare.com/files/51064667"
